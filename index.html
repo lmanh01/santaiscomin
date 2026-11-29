@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#8d3030">
+  <title>Santa's Coming 🎄</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="website" class="website" aria-label="Thiệp chúc mừng Giáng sinh">
+    <section id="stage" class="stage" aria-live="polite">
+      <img id="page-image" class="page-image" src="1/1.1.png" alt="Trang thiệp Giáng sinh">
+      <div id="choice-buttons" class="choice-buttons" aria-label="Chọn một món quà" hidden>
+        <button class="choice" data-choice="1" aria-label="Mở lựa chọn 1"><img src="1/1.3.1.png" alt=""></button>
+        <button class="choice" data-choice="2" aria-label="Mở lựa chọn 2"><img src="1/1.3.2.png" alt=""></button>
+        <button class="choice" data-choice="3" aria-label="Mở lựa chọn 3"><img src="1/1.3.3.png" alt=""></button>
+        <button class="choice" data-choice="4" aria-label="Mở lựa chọn 4"><img src="1/1.3.4.png" alt=""></button>
+        <button class="choice" data-choice="5" aria-label="Mở lựa chọn 5"><img src="1/1.3.5.png" alt=""></button>
+        <button class="choice" data-choice="6" aria-label="Mở lựa chọn 6"><img src="1/1.3.6.png" alt=""></button>
+      </div>
+      <button id="page-hit-area" class="page-hit-area" aria-label="Tiếp tục" title="Chạm để tiếp tục"></button>
+    </section>
+    <audio id="background-music" preload="auto" loop></audio>
+    <p id="audio-hint" class="audio-hint" role="status">Chạm vào thiệp để bật nhạc ♫</p>
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>
