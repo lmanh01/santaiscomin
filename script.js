@@ -13,7 +13,6 @@
   const audioHint = document.getElementById("audio-hint");
   const stage = document.getElementById("stage");
 
-
   // ==========================================
   // 2. ĐƯỜNG DẪN ẢNH VÀ NHẠC
   // ==========================================
@@ -29,36 +28,79 @@
       image: "2/2.1.png",
       music: "2/m2.mp3"
     },
-
     2: {
       image: "3/3.1.png",
       music: "3/m3.mp3"
     },
-
     3: {
       image: "4/4.1.png",
       music: "4/m4.mp3"
     },
-
     4: {
       image: "5/5.1.png",
       music: "5/m5.mp3"
     },
-
     5: {
       image: "6/6.1.png",
       music: "6/m6.mp3"
     },
-
     6: {
       image: "7/7.1.png",
       music: "7/m7.mp3"
     }
   };
 
+  // ==========================================
+  // 3. PRELOAD TOÀN BỘ HÌNH ẢNH
+  // ==========================================
+
+  const imageCache = new Map();
+
+  const allImages = [
+    ...introPages,
+    ...Object.values(destinations).map(item => item.image)
+  ];
+
+  function preloadImage(src) {
+    if (imageCache.has(src)) {
+      return imageCache.get(src);
+    }
+
+    const promise = new Promise((resolve) => {
+      const img = new Image();
+
+      img.onload = async () => {
+        // Giải mã ảnh trước khi hiển thị nếu trình duyệt hỗ trợ
+        if (img.decode) {
+          try {
+            await img.decode();
+          } catch (error) {
+            // Ảnh vẫn có thể hiển thị dù decode thất bại
+          }
+        }
+
+        resolve(img);
+      };
+
+      img.onerror = () => {
+        console.warn("Không tải được ảnh:", src);
+        resolve(null);
+      };
+
+      img.src = src;
+    });
+
+    imageCache.set(src, promise);
+    return promise;
+  }
+
+  // Bắt đầu tải ảnh ngay khi website khởi động
+  function preloadAllImages() {
+    allImages.forEach(src => preloadImage(src));
+  }
 
   // ==========================================
-  // 3. TRẠNG THÁI TRANG HIỆN TẠI
+  // 4. TRẠNG THÁI TRANG HIỆN TẠI
   // ==========================================
 
   // 0 = 1.1
@@ -73,14 +115,16 @@
 
   let currentPage = 0;
 
+  // Tránh nhiều thao tác chuyển trang chồng lên nhau
+  let changingPage = false;
 
   // ==========================================
-  // 4. XỬ LÝ NHẠC
+  // 5. XỬ LÝ NHẠC
   // ==========================================
 
   function setMusic(src) {
 
-    // Không khởi động lại nếu vẫn cùng một bài
+    // Không tải lại bài nhạc nếu vẫn cùng một bài
     if (music.dataset.src !== src) {
 
       music.pause();
@@ -94,96 +138,118 @@
     tryPlayMusic();
   }
 
-
   function tryPlayMusic() {
+
+    if (!music.src) return;
 
     music.play()
       .then(() => {
-
         audioHint.classList.add("is-hidden");
-
       })
       .catch(() => {
-
         audioHint.classList.remove("is-hidden");
-
       });
-
   }
 
+  // ==========================================
+  // 6. HIỂN THỊ ẢNH
+  // ==========================================
+
+  async function displayImage(src) {
+
+    const cachedImage = await preloadImage(src);
+
+    if (!cachedImage) {
+      console.error("Ảnh không thể hiển thị:", src);
+      return false;
+    }
+
+    pageImage.src = cachedImage.src;
+
+    return true;
+  }
 
   // ==========================================
-  // 5. HIỂN THỊ CÁC TRANG MỞ ĐẦU
+  // 7. HIỂN THỊ CÁC TRANG MỞ ĐẦU
   // ==========================================
 
-  function showIntro(index) {
+  async function showIntro(index) {
+
+    if (changingPage) return;
+
+    changingPage = true;
+
+    const src = introPages[index];
+
+    const success = await displayImage(src);
+
+    if (!success) {
+      changingPage = false;
+      return;
+    }
 
     currentPage = index;
 
-    pageImage.src = introPages[index];
-
-    // Chỉ hiện sáu nút tại trang 1.3
     choiceButtons.hidden = index !== 2;
-
-    // Ẩn lớp hitArea vì đã dùng stage để bắt click
     hitArea.hidden = true;
 
     // Giữ nguyên nhạc m1.mp3
     setMusic("1/m1.mp3");
 
+    changingPage = false;
   }
 
-
   // ==========================================
-  // 6. MỞ CÁC TRANG ĐƯỢC LỰA CHỌN
+  // 8. MỞ CÁC TRANG ĐƯỢC LỰA CHỌN
   // ==========================================
 
-  function openDestination(choiceNumber) {
+  async function openDestination(choiceNumber) {
 
     const destination = destinations[choiceNumber];
 
-    if (!destination) return;
+    if (!destination || changingPage) return;
+
+    changingPage = true;
+
+    // Bắt đầu tải và phát nhạc độc lập với ảnh
+    setMusic(destination.music);
+
+    const success = await displayImage(destination.image);
+
+    if (!success) {
+      changingPage = false;
+      return;
+    }
 
     currentPage = choiceNumber + 2;
-
-    pageImage.src = destination.image;
 
     choiceButtons.hidden = true;
     hitArea.hidden = true;
 
-    // Phát nhạc riêng của trang được chọn
-    setMusic(destination.music);
-
+    changingPage = false;
   }
 
-
   // ==========================================
-  // 7. QUAY VỀ TRANG 1.3
+  // 9. QUAY VỀ TRANG 1.3
   // ==========================================
 
   function returnToChoices() {
-
     showIntro(2);
-
   }
 
-
   // ==========================================
-  // 8. ĐIỀU KHIỂN CHUYỂN TRANG
+  // 10. ĐIỀU KHIỂN CHUYỂN TRANG
   // ==========================================
 
   stage.addEventListener("click", (event) => {
 
-    // Nếu click vào một trong sáu nút thì không xử lý ở đây
     if (event.target.closest(".choice")) return;
+    if (changingPage) return;
 
     const rect = stage.getBoundingClientRect();
-
     const clickX = event.clientX - rect.left;
 
-    // Xác định vùng click trái (35%) và phải (65%)
     const isLeft = clickX <= rect.width * 0.35;
-
 
     // --------------------------------------
     // CLICK BÊN TRÁI: QUAY LẠI
@@ -191,58 +257,37 @@
 
     if (isLeft) {
 
-      // Trang 2.1 đến 7.1 -> Trang 1.3
       if (currentPage >= 3) {
-
         returnToChoices();
-
       }
 
-      // Trang 1.3 -> Trang 1.2
       else if (currentPage === 2) {
-
         showIntro(1);
-
       }
 
-      // Trang 1.2 -> Trang 1.1
       else if (currentPage === 1) {
-
         showIntro(0);
-
       }
-
-      // Trang 1.1: không quay lại nữa
 
       return;
     }
-
 
     // --------------------------------------
     // CLICK BÊN PHẢI: ĐI TIẾP
     // --------------------------------------
 
-    // Trang 1.1 -> Trang 1.2
     if (currentPage === 0) {
-
       showIntro(1);
-
     }
 
-    // Trang 1.2 -> Trang 1.3
     else if (currentPage === 1) {
-
       showIntro(2);
-
     }
-
-    // Các trang còn lại không chuyển khi click bên phải
 
   });
 
-
   // ==========================================
-  // 9. XỬ LÝ SÁU NÚT LỰA CHỌN
+  // 11. XỬ LÝ SÁU NÚT LỰA CHỌN
   // ==========================================
 
   choiceButtons.addEventListener("click", (event) => {
@@ -257,72 +302,58 @@
 
   });
 
-
   // ==========================================
-  // 10. HỖ TRỢ PHÍM BÀN PHÍM
+  // 12. HỖ TRỢ PHÍM BÀN PHÍM
   // ==========================================
 
   document.addEventListener("keydown", (event) => {
 
-    // Mũi tên trái: quay lại
     if (event.key === "ArrowLeft") {
 
       if (currentPage >= 3) {
-
         returnToChoices();
-
       }
 
       else if (currentPage === 2) {
-
         showIntro(1);
-
       }
 
       else if (currentPage === 1) {
-
         showIntro(0);
-
       }
 
     }
 
-
-    // Mũi tên phải: đi tiếp
     if (event.key === "ArrowRight") {
 
       if (currentPage === 0) {
-
         showIntro(1);
-
       }
 
       else if (currentPage === 1) {
-
         showIntro(2);
-
       }
 
     }
 
   });
 
-
   // ==========================================
-  // 11. HỖ TRỢ AUTOPLAY NHẠC
+  // 13. HỖ TRỢ AUTOPLAY NHẠC
   // ==========================================
 
   document.addEventListener("pointerdown", () => {
-
     tryPlayMusic();
-
   }, { once: true });
 
-
   // ==========================================
-  // 12. KHỞI ĐỘNG WEBSITE
+  // 14. KHỞI ĐỘNG WEBSITE
   // ==========================================
 
+  // Bắt đầu preload ảnh
+  preloadAllImages();
+
+  // Hiển thị trang đầu tiên
   showIntro(0);
 
 })();
